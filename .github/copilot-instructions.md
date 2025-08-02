@@ -1,0 +1,3 @@
+<!-- Use this file to provide workspace-specific custom instructions to Copilot. For more details, visit https://code.visualstudio.com/docs/copilot/copilot-customization#_use-a-githubcopilotinstructionsmd-file -->
+
+This is a premium Flutter digital health diary MVP. Prioritize modern, animated, accessible, and medically trustworthy UI. Use modular folders for screens, widgets, theme, and animations. Use white/teal/navy, rounded corners, shadowed cards, and Poppins/Nunito fonts. Support light/dark mode with custom themes. Use reusable components: GlassCard, MoodSlider, PillCard, GradientButton, AudioNotePlayer. Avoid chatbot look. Visual-first product.
