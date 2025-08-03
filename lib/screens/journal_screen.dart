@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:provider/provider.dart';
 import '../services/journal_api.dart';
+import '../services/chat_service.dart';
 import '../widgets/glassmorphism_widgets.dart';
+import '../widgets/chat_screen.dart';
 import '../theme/app_theme.dart';
 
 class JournalScreen extends StatefulWidget {
@@ -68,231 +71,207 @@ class _JournalScreenState extends State<JournalScreen> {
     final theme = Theme.of(context);
     final isDarkMode = theme.brightness == Brightness.dark;
 
-    return CustomScrollView(
-      physics: const BouncingScrollPhysics(),
-      slivers: [
-        // App Bar
-        SliverAppBar(
-          expandedHeight: 120,
-          floating: true,
-          pinned: true,
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          flexibleSpace: FlexibleSpaceBar(
-            title: Text(
-              'Journal',
-              style: theme.textTheme.headlineMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.5,
-              ),
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      floatingActionButton: Consumer<ChatService>(
+        builder: (context, chatService, child) {
+          return FloatingActionButton(
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (context) => const ChatScreen(),
+                ),
+              );
+            },
+            backgroundColor:
+                isDarkMode ? AppTheme.primaryDark : AppTheme.primaryLight,
+            child: const Icon(
+              CupertinoIcons.chat_bubble_2_fill,
+              color: Colors.white,
             ),
-            titlePadding: const EdgeInsets.only(left: 20, bottom: 16),
+          );
+        },
+      ),
+      body: CustomScrollView(
+        physics: const BouncingScrollPhysics(),
+        slivers: [
+          // App Bar
+          SliverAppBar(
+            expandedHeight: 120,
+            floating: true,
+            pinned: true,
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            flexibleSpace: FlexibleSpaceBar(
+              title: Text(
+                'Journal',
+                style: theme.textTheme.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.5,
+                ),
+              ),
+              titlePadding: const EdgeInsets.only(left: 20, bottom: 16),
+            ),
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: 20),
+                child: IconButton(
+                  onPressed: _loadRecords,
+                  icon: Icon(
+                    CupertinoIcons.refresh,
+                    color: isDarkMode
+                        ? AppTheme.textPrimaryDark
+                        : AppTheme.textPrimaryLight,
+                  ),
+                ),
+              ),
+            ],
           ),
-          actions: [
-            Padding(
-              padding: const EdgeInsets.only(right: 20),
-              child: IconButton(
-                onPressed: _loadRecords,
-                icon: Icon(
-                  CupertinoIcons.refresh,
-                  color: isDarkMode
-                      ? AppTheme.textPrimaryDark
-                      : AppTheme.textPrimaryLight,
-                ),
-              ),
-            ),
-          ],
-        ),
 
-        // Content
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          sliver: SliverList(
-            delegate: SliverChildListDelegate([
-              const SizedBox(height: 20),
+          // Content
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            sliver: SliverList(
+              delegate: SliverChildListDelegate([
+                const SizedBox(height: 20),
 
-              // Calendar Toggle
-              AnimatedGlassmorphicCard(
-                margin: const EdgeInsets.only(bottom: 24),
-                child: _CalendarToggle(
-                  current: calendarView,
-                  onChanged: (value) => setState(() => calendarView = value),
-                ),
-              ),
-
-              // Filter Chips
-              if (filters.isNotEmpty) ...[
-                Text(
-                  'Filter by Type',
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -0.25,
+                // Calendar Toggle
+                AnimatedGlassmorphicCard(
+                  margin: const EdgeInsets.only(bottom: 24),
+                  child: _CalendarToggle(
+                    current: calendarView,
+                    onChanged: (value) => setState(() => calendarView = value),
                   ),
                 ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  height: 40,
-                  child: ListView.builder(
-                    scrollDirection: Axis.horizontal,
-                    physics: const BouncingScrollPhysics(),
-                    itemCount: filters.length,
-                    itemBuilder: (context, index) {
-                      final filter = filters[index];
-                      final isSelected = selectedFilters.contains(filter);
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 12),
-                        child: GestureDetector(
-                          onTap: () {
-                            setState(() {
-                              if (isSelected) {
-                                selectedFilters.remove(filter);
-                              } else {
-                                selectedFilters.add(filter);
-                              }
-                            });
-                          },
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? (isDarkMode
-                                      ? AppTheme.primaryDark
-                                      : AppTheme.primaryLight)
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: isSelected
-                                    ? Colors.transparent
-                                    : (isDarkMode
-                                        ? AppTheme.glassBorderDark
-                                        : AppTheme.glassBorderLight),
-                                width: 1,
-                              ),
-                            ),
-                            child: Text(
-                              filter,
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: isSelected
-                                    ? Colors.white
-                                    : (isDarkMode
-                                        ? AppTheme.textSecondaryDark
-                                        : AppTheme.textSecondaryLight),
-                                fontWeight: isSelected
-                                    ? FontWeight.w600
-                                    : FontWeight.w500,
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(height: 24),
-              ],
 
-              // Records Section
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
+                // Filter Chips
+                if (filters.isNotEmpty) ...[
                   Text(
-                    'Journal Entries',
+                    'Filter by Type',
                     style: theme.textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w600,
                       letterSpacing: -0.25,
                     ),
                   ),
-                  Text(
-                    '${filteredRecords.length} entries',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: isDarkMode
-                          ? AppTheme.textSecondaryDark
-                          : AppTheme.textSecondaryLight,
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    height: 40,
+                    child: ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      physics: const BouncingScrollPhysics(),
+                      itemCount: filters.length,
+                      itemBuilder: (context, index) {
+                        final filter = filters[index];
+                        final isSelected = selectedFilters.contains(filter);
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 12),
+                          child: GestureDetector(
+                            onTap: () {
+                              setState(() {
+                                if (isSelected) {
+                                  selectedFilters.remove(filter);
+                                } else {
+                                  selectedFilters.add(filter);
+                                }
+                              });
+                            },
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 200),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 16, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? (isDarkMode
+                                        ? AppTheme.primaryDark
+                                        : AppTheme.primaryLight)
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: isSelected
+                                      ? Colors.transparent
+                                      : (isDarkMode
+                                          ? AppTheme.glassBorderDark
+                                          : AppTheme.glassBorderLight),
+                                  width: 1,
+                                ),
+                              ),
+                              child: Text(
+                                filter,
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: isSelected
+                                      ? Colors.white
+                                      : (isDarkMode
+                                          ? AppTheme.textSecondaryDark
+                                          : AppTheme.textSecondaryLight),
+                                  fontWeight: isSelected
+                                      ? FontWeight.w600
+                                      : FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ),
+                  const SizedBox(height: 24),
                 ],
-              ),
-              const SizedBox(height: 16),
 
-              // Loading State
-              if (isLoading)
-                const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(40),
-                    child: CircularProgressIndicator(),
-                  ),
+                // Records Section
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Journal Entries',
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.25,
+                      ),
+                    ),
+                    Text(
+                      '${filteredRecords.length} entries',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: isDarkMode
+                            ? AppTheme.textSecondaryDark
+                            : AppTheme.textSecondaryLight,
+                      ),
+                    ),
+                  ],
                 ),
+                const SizedBox(height: 16),
 
-              // Error State
-              if (errorMessage != null)
-                AnimatedGlassmorphicCard(
-                  margin: const EdgeInsets.only(bottom: 16),
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      children: [
-                        Icon(
-                          CupertinoIcons.exclamationmark_triangle,
-                          color: Colors.orange,
-                          size: 32,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'Failed to load records',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          errorMessage!,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: isDarkMode
-                                ? AppTheme.textSecondaryDark
-                                : AppTheme.textSecondaryLight,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 16),
-                        ElevatedButton(
-                          onPressed: _loadRecords,
-                          child: const Text('Retry'),
-                        ),
-                      ],
+                // Loading State
+                if (isLoading)
+                  const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(40),
+                      child: CircularProgressIndicator(),
                     ),
                   ),
-                ),
 
-              // Records List
-              if (!isLoading && errorMessage == null) ...[
-                if (filteredRecords.isEmpty)
+                // Error State
+                if (errorMessage != null)
                   AnimatedGlassmorphicCard(
                     margin: const EdgeInsets.only(bottom: 16),
                     child: Padding(
-                      padding: const EdgeInsets.all(40),
+                      padding: const EdgeInsets.all(20),
                       child: Column(
                         children: [
-                          Icon(
-                            CupertinoIcons.doc_text,
-                            size: 48,
-                            color: isDarkMode
-                                ? AppTheme.textSecondaryDark
-                                : AppTheme.textSecondaryLight,
+                          const Icon(
+                            CupertinoIcons.exclamationmark_triangle,
+                            color: Colors.orange,
+                            size: 32,
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 12),
                           Text(
-                            'No entries found',
+                            'Failed to load records',
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            selectedFilters.isEmpty
-                                ? 'Start adding journal entries to see them here'
-                                : 'No entries match the selected filters',
+                            errorMessage!,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: isDarkMode
                                   ? AppTheme.textSecondaryDark
@@ -300,24 +279,70 @@ class _JournalScreenState extends State<JournalScreen> {
                             ),
                             textAlign: TextAlign.center,
                           ),
+                          const SizedBox(height: 16),
+                          ElevatedButton(
+                            onPressed: _loadRecords,
+                            child: const Text('Retry'),
+                          ),
                         ],
                       ),
                     ),
-                  )
-                else
-                  ...filteredRecords.map(
-                    (record) => AnimatedGlassmorphicCard(
-                      margin: const EdgeInsets.only(bottom: 16),
-                      child: _JournalEntryCard(record: record),
-                    ),
                   ),
-              ],
 
-              const SizedBox(height: 100), // Bottom padding
-            ]),
+                // Records List
+                if (!isLoading && errorMessage == null) ...[
+                  if (filteredRecords.isEmpty)
+                    AnimatedGlassmorphicCard(
+                      margin: const EdgeInsets.only(bottom: 16),
+                      child: Padding(
+                        padding: const EdgeInsets.all(40),
+                        child: Column(
+                          children: [
+                            Icon(
+                              CupertinoIcons.doc_text,
+                              size: 48,
+                              color: isDarkMode
+                                  ? AppTheme.textSecondaryDark
+                                  : AppTheme.textSecondaryLight,
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              'No entries found',
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              selectedFilters.isEmpty
+                                  ? 'Start adding journal entries to see them here'
+                                  : 'No entries match the selected filters',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: isDarkMode
+                                    ? AppTheme.textSecondaryDark
+                                    : AppTheme.textSecondaryLight,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  else
+                    ...filteredRecords.map(
+                      (record) => AnimatedGlassmorphicCard(
+                        margin: const EdgeInsets.only(bottom: 16),
+                        child: _JournalEntryCard(record: record),
+                      ),
+                    ),
+                ],
+
+                const SizedBox(height: 100), // Bottom padding
+              ]),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

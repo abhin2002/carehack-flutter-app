@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/cupertino.dart';
 
 class AppTheme {
   // Color Palette
@@ -9,6 +8,7 @@ class AppTheme {
   static const Color secondaryDark = Color(0xFF10B981); // Emerald
   static const Color accentLight = Color(0xFFF59E0B); // Amber
   static const Color accentDark = Color(0xFFEF4444); // Red
+  // static const Color primaryLight = Color(0xFFB0C4B1); // Calm Sage
 
   // Gradient Colors
   static const List<Color> lightGradient = [
@@ -23,17 +23,17 @@ class AppTheme {
     Color(0xFF1F2937), // Gray 800
   ];
 
-  // Glassmorphism Colors
-  static Color glassLight = Colors.white.withOpacity(0.25);
-  static Color glassDark = Colors.black.withOpacity(0.25);
-  static Color glassBorderLight = Colors.white.withOpacity(0.18);
-  static Color glassBorderDark = Colors.white.withOpacity(0.08);
+  // static const Color primaryDark = Color(0xFF8AA29E);  // Muted tone
+  static const Color glassBorderLight = Color(0xFFE9ECEF);
+  static const Color glassBorderDark = Color(0xFF2F3C39);
+  static const Color textPrimaryLight = Color(0xFF333333);
+  static const Color textPrimaryDark = Color(0xFFECECEC);
+  static const Color textSecondaryLight = Color(0xFF7A8D8D);
+  static const Color textSecondaryDark = Color(0xFF96A5A5);
 
-  // Text Colors
-  static const Color textPrimaryLight = Color(0xFF1F2937);
-  static const Color textSecondaryLight = Color(0xFF6B7280);
-  static const Color textPrimaryDark = Color(0xFFF9FAFB);
-  static const Color textSecondaryDark = Color(0xFFD1D5DB);
+  // Glass Colors
+  static const Color glassLight = Color(0xFFFFFFFF);
+  static const Color glassDark = Color(0xFF1F2937);
 
   static ThemeData get lightTheme {
     return ThemeData(
@@ -47,11 +47,9 @@ class AppTheme {
         secondary: secondaryLight,
         tertiary: accentLight,
         surface: Colors.white,
-        background: Colors.white,
         onPrimary: Colors.white,
         onSecondary: Colors.white,
         onSurface: textPrimaryLight,
-        onBackground: textPrimaryLight,
       ),
 
       // Scaffold
@@ -271,11 +269,9 @@ class AppTheme {
         secondary: secondaryDark,
         tertiary: accentDark,
         surface: Color(0xFF1F2937),
-        background: Color(0xFF0F172A),
         onPrimary: Colors.white,
         onSecondary: Colors.white,
         onSurface: textPrimaryDark,
-        onBackground: textPrimaryDark,
       ),
 
       // Scaffold

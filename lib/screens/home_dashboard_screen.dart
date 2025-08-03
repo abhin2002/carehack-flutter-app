@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
 import '../services/journal_api.dart';
 import '../widgets/glassmorphism_widgets.dart';
 import '../theme/app_theme.dart';
@@ -284,12 +285,158 @@ class HomeDashboardScreen extends StatelessWidget {
   }
 
   static Future<void> _handleAudioEntry(BuildContext context) async {
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Audio recording feature coming soon!')),
-      );
-    }
+  final speech = stt.SpeechToText();
+  String recognizedText = '';
+  bool isListening = false;
+  final textController = TextEditingController();
+  bool finished = false;
+  bool started = false;
+
+  try {
+    await showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setState) {
+            Future<void> startListening() async {
+              if (started) return;
+              started = true;
+              print('[AUDIO ENTRY] Initializing speech...');
+              bool available = await speech.initialize(
+                onStatus: (status) => print('[AUDIO ENTRY] Status: $status'),
+                onError: (error) => print('[AUDIO ENTRY] Error: $error'),
+              );
+              print('[AUDIO ENTRY] Speech available: $available');
+              if (available) {
+                setState(() => isListening = true);
+                print('[AUDIO ENTRY] Listening started');
+                try {
+                  await speech.listen(
+                    onResult: (val) {
+                      setState(() {
+                        recognizedText = val.recognizedWords;
+                        textController.text = recognizedText;
+                      });
+                      print('[AUDIO ENTRY] Recognized: $recognizedText');
+                    },
+                    listenFor: const Duration(seconds: 30),
+                    pauseFor: const Duration(seconds: 2),
+                    localeId: 'en_US',
+                    cancelOnError: true,
+                    partialResults: true,
+                    listenMode: stt.ListenMode.confirmation,
+                  );
+                  print('[AUDIO ENTRY] Listening initiated');
+                } catch (e) {
+                  print('[AUDIO ENTRY] Error during listen: $e');
+                }
+
+                // Automatically stop and close dialog after 30 seconds
+                Future.delayed(const Duration(seconds: 30), () async {
+                  if (!finished && dialogContext.mounted) {
+                    finished = true;
+                    setState(() => isListening = false);
+                    await speech.stop();
+                    print('[AUDIO ENTRY] 30 seconds up, closing dialog');
+                    print('[AUDIO ENTRY] Popping dialog with: ${textController.text.trim()}');
+                    Navigator.pop(dialogContext, textController.text.trim());
+                  }
+                });
+              } else {
+                print('[AUDIO ENTRY] Speech not available');
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+              }
+            }
+
+            void stopListening() {
+              setState(() => isListening = false);
+              speech.stop();
+              if (!finished && dialogContext.mounted) {
+                finished = true;
+                print('[AUDIO ENTRY] Stopped by user, closing dialog');
+                print('[AUDIO ENTRY] Popping dialog with: ${textController.text.trim()}');
+                Navigator.pop(dialogContext, textController.text.trim());
+              }
+            }
+
+            // Start listening after dialog builds
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!isListening && !finished && !started) {
+                startListening();
+              }
+            });
+
+            return GlassmorphicCard(
+              child: AlertDialog(
+                backgroundColor: Colors.transparent,
+                elevation: 0,
+                title: Text(
+                  'Record Audio Entry',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      controller: textController,
+                      maxLines: 4,
+                      readOnly: true,
+                      decoration: const InputDecoration(
+                        hintText: 'Speak to record your journal entry...',
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    IconButton(
+                      iconSize: 36,
+                      icon: Icon(
+                        isListening
+                            ? CupertinoIcons.mic_fill
+                            : CupertinoIcons.mic,
+                        color: isListening
+                            ? AppTheme.accentDark
+                            : AppTheme.primaryLight,
+                      ),
+                      onPressed: () {
+                        if (isListening) {
+                          stopListening();
+                        } else {
+                          startListening();
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      isListening ? 'Listening...' : 'Processing...',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () {
+                      stopListening();
+                    },
+                    child: const Text('Send'),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    ).then((result) async {
+      print('[AUDIO ENTRY] Dialog closed, result: $result');
+      if (result != null && result is String && result.trim().isNotEmpty) {
+        print('[AUDIO ENTRY] Saving to API: $result');
+        await _saveJournalText(context, result.trim());
+      }
+    });
+  } catch (e) {
+    print('[AUDIO ENTRY] Exception occurred: $e');
   }
+}
+
 
   static Future<void> _handleMoodCheck(BuildContext context) async {
     if (context.mounted) {
@@ -302,10 +449,8 @@ class HomeDashboardScreen extends StatelessWidget {
   static Future<void> _saveJournalText(
       BuildContext context, String text) async {
     try {
-      await JournalApi.storeJournalText(
-        text: text,
-        inputDate: DateTime.now().toIso8601String().substring(0, 10),
-      );
+      final inputDate = DateTime.now().toIso8601String().substring(0, 10);
+      await JournalApi.storeJournalText(text: text, inputDate: inputDate);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Journal entry saved!')),
@@ -313,17 +458,21 @@ class HomeDashboardScreen extends StatelessWidget {
       }
     } catch (e) {
       if (context.mounted) {
+        String errorMsg = 'Failed to save entry.';
+        if (e is Exception && e.toString().contains(':')) {
+          errorMsg = e.toString().split(':').skip(1).join(':').trim();
+        }
         await showDialog(
           context: context,
-          builder: (context) => GlassmorphicCard(
+          builder: (dialogContext) => GlassmorphicCard(
             child: AlertDialog(
               backgroundColor: Colors.transparent,
               elevation: 0,
               title: const Text('Error'),
-              content: Text('Failed to save: $e'),
+              content: Text(errorMsg),
               actions: [
                 TextButton(
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: () => Navigator.pop(dialogContext),
                   child: const Text('OK'),
                 ),
               ],

@@ -11,11 +11,15 @@ import 'screens/profile_settings_screen.dart';
 import 'widgets/custom_bottom_nav.dart';
 import 'widgets/glassmorphism_widgets.dart';
 import 'services/app_state.dart';
+import 'services/chat_service.dart';
 
 void main() {
   runApp(
-    ChangeNotifierProvider(
-      create: (_) => AppState(),
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => AppState()),
+        ChangeNotifierProvider(create: (_) => ChatService()),
+      ],
       child: const CareHackApp(),
     ),
   );
